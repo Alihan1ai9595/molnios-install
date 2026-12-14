@@ -7,7 +7,7 @@
 #   services-<systemd|openrc>.txt               services to enable
 #   links.tsv                                   "<target in $HOME><TAB><source in molnios-shared>"
 #   templates.tsv                               "<target><TAB><template>" (@HOME@ ... filled in)
-# So the package lists and symlinks are the very same data the nix presets
+# So package lists and symlinks are same data nix presets
 # use - just applied with the distro package manager and `ln -s`.
 
 # fallback_apply <flake dir> <template host> <os> <shared dir>
@@ -80,7 +80,7 @@ templates_apply() {
 
 # links_apply <links.tsv> <shared dir> - plain symlinks, with backups.
 # A real file in the way is moved to <file>.backup (never deleted); an old
-# symlink is simply replaced.
+# symlink is replaced.
 links_apply() {
   local tsv=$1 shared=$2 target src
   while IFS=$'\t' read -r target src || [ -n "$target" ]; do

@@ -1,4 +1,4 @@
-# nix.sh - get a working, flake-enabled nix on any supported OS.
+# nix.sh - get working, flake-enabled nix on any supported OS.
 #
 #   NixOS   - already there.
 #   Alpine  - `apk add nix` (Alpine's package ships an OpenRC nix-daemon
@@ -11,7 +11,7 @@
 
 NIX_INSTALLER_URL=${NIX_INSTALLER_URL:-https://artifacts.nixos.org/nix-installer}
 
-# Make a nix installed earlier in this same run visible to this shell.
+# Make nix installed earlier in this same run visible to this shell.
 nix_load_profile() {
   local f
   for f in /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh \
@@ -39,8 +39,8 @@ nix_install() {
       as_root rc-update add nix-daemon default
       as_root rc-service nix-daemon start
       nix_enable_flakes
-      # A new group only applies to new logins, so this shell may not reach
-      # the daemon socket yet.
+      # New group only applies to new logins, so this shell may not reach
+      # daemon socket yet.
       if [ "${DRY_RUN:-0}" != 1 ] && ! nixf store info >/dev/null 2>&1; then
         die "nix is installed. Log out and back in (for the 'nix' group), then run molnios.sh again."
       fi
@@ -50,7 +50,7 @@ nix_install() {
         run_cmd sh -c "curl --proto '=https' --tlsv1.2 -fsSL https://nixos.org/nix/install | sh -s -- --daemon --yes"
         nix_enable_flakes
       else
-        # --no-confirm: the user already confirmed by running molnios.sh.
+        # --no-confirm: user already confirmed by running molnios.sh.
         run_cmd sh -c "curl --proto '=https' --tlsv1.2 -sSfL '$NIX_INSTALLER_URL' | sh -s -- install --no-confirm"
       fi
       ;;
@@ -60,7 +60,7 @@ nix_install() {
 }
 
 # The Rust installer enables flakes itself; apk and the classic script do not.
-# Idempotent: only appends when the line is missing.
+# Idempotent: only appends when line is missing.
 nix_enable_flakes() {
   local conf=/etc/nix/nix.conf
   if ! grep -qs '^experimental-features.*flakes' "$conf"; then

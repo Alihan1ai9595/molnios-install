@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Tests for molnios.sh's library functions. No root, no network, no nix:
 #   nix run nixpkgs#bats -- tests/
-# (tests/e2e.sh is the slow end-to-end test that really installs.)
+# (tests/e2e.sh is slow end-to-end test that installs.)
 
 setup() {
   ROOT="$BATS_TEST_DIRNAME/.."
@@ -102,7 +102,7 @@ osrelease() { printf '%s\n' "$@" >"$TMP/os-release"; export MOLNI_OS_RELEASE="$T
   flake="$TMP/flake"
   mkdir -p "$flake/hosts/example-arch"
   cat >"$flake/hosts/example-arch/default.nix" <<'EOF'
-# example-arch - template for an Arch Linux machine.
+# example-arch - template for Arch Linux machine.
 {
   os = "arch";
   system = "x86_64-linux";
@@ -117,7 +117,7 @@ EOF
   head -1 "$f" | grep -q '^# mybox - created by molnios.sh from hosts/example-arch.'
   [ ! -e "$f.bak" ] && [ ! -e "$f.tmp" ]
   git -C "$flake" diff --cached --name-only | grep -q '^hosts/mybox/default.nix$'
-  # The template itself is untouched.
+  # Template itself is untouched.
   ! grep -q users "$flake/hosts/example-arch/default.nix"
 }
 
@@ -211,7 +211,7 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   grep -q kept "$flake/hosts/mybox/default.nix"
 }
 
-# ── links (the no-nix preset) ────────────────────────────────────────────
+# ── links (no-nix preset) ────────────────────────────────────────────
 @test "links_apply: links, backs up real files, replaces old links" {
   shared="$TMP/shared"
   mkdir -p "$shared/config/kitty" "$shared/config/fish" "$HOME/.config/fish" "$HOME/.config/kitty"
@@ -298,5 +298,5 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   run bash "$ROOT/molnios.sh" --help
   [ "$status" -eq 0 ]
   [[ "$output" == *"--preset native"* ]]
-  [[ "$output" == *"--locked"* ]]
+  [[ "$output" == *"--flake-update"* ]]
 }

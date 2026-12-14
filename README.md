@@ -67,11 +67,12 @@ and `molnixos/hosts/<hostname>/` (the machine) for you; edit them any time.
 
 ### Updating
 ```bash
-molnios --update              # EVERYTHING to the latest version: installer, repos,
-                              # flake inputs, all distro packages, then apply
+molnios --update              # everything: installer, repos (incl. flake.lock),
+                              # all distro packages, then apply
 ```
-After the first run `molnios` is on your PATH (also `u` / `ml` in fish and zsh).
-Every run takes the latest flake inputs; add `--locked` to keep `flake.lock`.
+After first run `molnios` is on PATH (also `u` / `ml` in fish and zsh).
+molnixos CI bumps `flake.lock` to newest inputs daily; runs use that lock.
+`-fu` runs `nix flake update` locally instead.
 
 ### Testing a branch (without merging to main)
 ```bash

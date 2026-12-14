@@ -64,20 +64,20 @@ host_ensure() {
     -e "s|^\(  system = \)\"[^\"]*\";|\1\"$system\";|" \
     -e "1s|^# [^ ]* - .*|# $host - created by molnios.sh from hosts/$template.|" \
     "$dir/default.nix"
-  # The template's hardware file belongs to another machine (hardware_ensure
+  # Template's hardware file belongs to another machine (hardware_ensure
   # puts this one's in place).
   run_cmd rm -f "$dir/default.nix.bak" "$dir/hardware-configuration.nix"
-  # Only you on this machine (without the line: every user in users/).
+  # Only you on this machine (without line: every user in users/).
   host_set "$dir/default.nix" users "[ \"$user\" ]"
   run_cmd git -C "$flake" add "hosts/$host"
   ok "hosts/$host created - review it, it is yours to edit"
 }
 
 # hardware_ensure <flake dir> <host> - NixOS: hosts/<host>/hardware-configuration.nix.
-# The one file that must come from this exact machine, so molnixos never
-# commits it (.gitignore). It is copied from /etc/nixos, where the NixOS
-# installer wrote it (generated when that is missing), on every run, so an
-# existing host checked out on a new machine works too. Flakes only see files
+# One file that must come from this exact machine, so molnixos never
+# commits it (.gitignore). It is copied from /etc/nixos, where NixOS
+# installer wrote it (generated when that is missing), on every run, so
+# existing host checked out on new machine works too. Flakes only see files
 # git knows about, so it is staged with `git add -f` - staged, not committed:
 # `git pull --ff-only` keeps working and it is never pushed by accident.
 # MOLNI_HW_SOURCE lets tests use another source file.
@@ -110,13 +110,13 @@ hardware_ensure() {
 
 # host_value <flake> <host> <expr over the host info> - read data from the flake.
 # Example: host_value "$FLAKE" "$HOST" 'h: builtins.concatStringsSep "\n" (h.native.pacman or [])'
-# No jq needed: nix prints the lines itself.
+# No jq needed: nix prints lines itself.
 host_value() {
   nixf eval --raw "$1#lib.hosts.\"$2\"" --apply "$3"
 }
 
 # user_value <flake> <host> <login> <field> <default> - a per-user value
-# (e.g. dotfiles.repo), or the default when the user is not on that host yet.
+# (e.g. dotfiles.repo), or default when user is not on that host yet.
 user_value() {
   host_value "$1" "$2" "h: toString ((h.perUser.\"$3\" or { }).$4 or \"$5\")" 2>/dev/null || printf '%s' "$5"
 }

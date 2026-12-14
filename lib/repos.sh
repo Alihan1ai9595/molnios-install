@@ -1,4 +1,4 @@
-# repos.sh - clone or update the MolniOS repositories.
+# repos.sh - clone or update MolniOS repositories.
 #
 # v1 deleted .git after cloning and tracked a ".repo_commit" file to detect
 # updates. v2 keeps .git (shallow): updating is a plain `git pull`, and the
@@ -22,8 +22,8 @@ repo_url() {
 }
 
 # repo_sync <repo> <dir> [branch] - clone if missing, fast-forward if present.
-# Local edits are never thrown away: if the pull cannot fast-forward, it stops
-# with a message instead. With a branch, the clone is moved to that branch
+# Local edits are never thrown away: if pull cannot fast-forward, it stops
+# with message instead. With branch, clone is moved to that branch
 # first (and stays on it: later runs pull that branch).
 repo_sync() {
   local name=$1 dir=$2 branch=${3:-} url
@@ -59,7 +59,7 @@ repo_switch() {
   run_cmd git -C "$dir" fetch --depth 1 origin "$branch" ||
     die "$name: no branch '$branch' on $(git -C "$dir" remote get-url origin)"
   if git -C "$dir" show-ref --verify --quiet "refs/heads/$branch"; then
-    # Been on it before: keep its local commits, just fast-forward.
+    # Been on it before: keep its local commits, fast-forward.
     run_cmd git -C "$dir" checkout "$branch" ||
       die "$name: local changes in $dir conflict with $branch - commit or stash them first"
     run_cmd git -C "$dir" merge --ff-only "origin/$branch" ||
@@ -70,9 +70,9 @@ repo_switch() {
   fi
 }
 
-# Wallpapers. v1 cloned BOTH media repos into the same folder, so the second
-# clone was skipped (or, with -f, deleted the first). Each repo now gets its own
-# folder, and its top-level folders are linked into the wallpaper path:
+# Wallpapers. v1 cloned BOTH media repos into same folder, so second
+# clone was skipped (or, with -f, deleted first). Each repo now gets its own
+# folder, and its top-level folders are linked into wallpaper path:
 #   molnios-media/repos/molnios-media-static/static  ->  wallpapers/static
 #   molnios-media/repos/molnios-media-dynamic/video  ->  wallpapers/video
 media_sync() { # <media path> <repo>...

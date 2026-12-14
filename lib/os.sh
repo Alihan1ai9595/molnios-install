@@ -5,7 +5,7 @@
 # Derivatives are mapped by ID_LIKE: Manjaro/EndeavourOS/Artix -> arch,
 # Ubuntu/Mint/Pop -> debian.
 
-# MOLNI_OS_RELEASE lets tests point at a fake /etc/os-release.
+# MOLNI_OS_RELEASE lets tests point at fake /etc/os-release.
 detect_os() {
   if [ "$(uname -s)" = Darwin ]; then
     echo darwin
@@ -52,7 +52,7 @@ detect_system() {
 
 # pkg_install <os> <pkg>... - install with the distro package manager.
 # One big transaction first (fast); if that fails because one name is wrong,
-# retry one by one so the others still get installed, and report the bad ones.
+# retry one by one so others still get installed, and report bad ones.
 pkg_install() {
   local os=$1
   shift
@@ -76,8 +76,8 @@ _pkg_install_batch() {
   local os=$1
   shift
   case "$os" in
-    # -Syu, never -Sy alone: installing on top of a refreshed but not upgraded
-    # system is a partial upgrade, which Arch does not support.
+    # -Syu, never -Sy alone: installing on top of refreshed but not upgraded
+    # system is partial upgrade, which Arch does not support.
     arch) as_root pacman -Syu --needed --noconfirm "$@" ;;
     # confdef/confold: keep config files that already exist instead of asking.
     # The nix installer adds a "# Nix" block to /etc/zsh/zshrc, so a later
@@ -90,8 +90,8 @@ _pkg_install_batch() {
   esac
 }
 
-# Refresh the package index once before installing. (Arch: pacman -Syu in
-# _pkg_install_batch does it, a lone -Sy would invite a partial upgrade.)
+# Refresh package index once before installing. (Arch: pacman -Syu in
+# _pkg_install_batch does it, lone -Sy would invite partial upgrade.)
 pkg_refresh() {
   case "$1" in
     debian) as_root apt-get update ;;
@@ -122,7 +122,7 @@ system_upgrade() {
   esac
 }
 
-# AUR packages need a helper (paru or yay) running as the normal user.
+# AUR packages need helper (paru or yay) running as normal user.
 aur_install() {
   [ $# -gt 0 ] || return 0
   local helper

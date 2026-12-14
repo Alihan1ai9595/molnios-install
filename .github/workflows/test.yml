@@ -16,7 +16,7 @@ jobs:
         run: nix run nixpkgs#bats -- tests/
 
   e2e:
-    # A real install for a throwaway user on the (disposable) runner.
+    # Real install for throwaway user on (disposable) runner.
     runs-on: ubuntu-latest
     needs: unit
     steps:

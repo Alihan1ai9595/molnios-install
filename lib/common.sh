@@ -1,7 +1,7 @@
 # common.sh - small helpers every other file uses.
 # Sourced by molnios.sh; never run on its own.
 
-# Colours only when printing to a terminal.
+# Colours only when printing to terminal.
 # shellcheck disable=SC2034 # BOLD etc. are used by molnios.sh
 if [ -t 1 ]; then
   RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BLUE=$'\e[34m' BOLD=$'\e[1m' RESET=$'\e[0m'
@@ -16,9 +16,9 @@ die() { printf '%serror%s %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
 
 exists() { command -v "$1" >/dev/null 2>&1; }
 
-# run_cmd CMD... - runs a command, or only prints it with --dry-run.
-# Every command that changes the system goes through run_cmd or as_root, so a dry
-# run shows exactly what a real run would do.
+# run_cmd CMD... - runs command, or only prints it with --dry-run.
+# Every command that changes system goes through run_cmd or as_root, so dry
+# run shows exactly what real run would do.
 run_cmd() {
   if [ "${DRY_RUN:-0}" = 1 ]; then
     printf '%s[dry-run]%s %s\n' "$YELLOW" "$RESET" "$*"
@@ -27,8 +27,8 @@ run_cmd() {
   "$@"
 }
 
-# as_root CMD... - the same, with sudo/doas when we are not root already.
-# The installer itself runs as the normal user (nix and Home Manager must),
+# as_root CMD... - same, with sudo/doas when we are not root already.
+# Installer itself runs as normal user (nix and Home Manager must),
 # and only escalates for package managers and system activation.
 as_root() {
   if [ "$(id -u)" = 0 ]; then
@@ -57,12 +57,12 @@ confirm() {
 # nix with flakes on, even before /etc/nix/nix.conf says so.
 nixf() { nix --extra-experimental-features 'nix-command flakes' "$@"; }
 
-# Lines of a file, without blank lines or # comments.
+# Lines of file, without blank lines or # comments.
 lines() { [ -f "$1" ] && grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*#' "$1" || true; }
 
 # read_into <array name> - read stdin lines into an array, skipping blanks.
 # (`mapfile` needs bash 4; macOS still ships bash 3.2.) The eval only ever
-# sees the array name, which is a literal in our own code - the values are
+# sees array name, which is literal in our own code - values are
 # referenced as "$_l", never pasted into the eval string.
 read_into() {
   local _l

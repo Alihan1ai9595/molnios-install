@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# e2e.sh - REALLY installs MolniOS for a throwaway user on THIS machine.
+# e2e.sh - installs MolniOS for throwaway user on THIS machine.
 #
-# Only for CI and disposable containers (Debian/Ubuntu or Arch). It creates a
-# user, installs packages with the distro package manager, runs the installer
-# as that user (Home Manager switch included), then checks the result and
-# runs it a second time (an update must be a no-op that still succeeds).
+# Only for CI and disposable containers (Debian/Ubuntu or Arch). It creates
+# user, installs packages with distro package manager, runs installer
+# as that user (Home Manager switch included), then checks result and
+# runs it second time (update must be no-op that still succeeds).
 #
 #   sudo tests/e2e.sh <molnixos checkout> <molnios-shared checkout>
 #
@@ -27,7 +27,7 @@ check() { # <description> <command...>
   if "$@"; then echo "PASS  $what"; pass=$((pass + 1)); else echo "FAIL  $what"; fail=$((fail + 1)); fi
 }
 
-# ── 1. A fresh user with passwordless sudo ─────────────────────────────────
+# ── 1. fresh user with passwordless sudo ─────────────────────────────────
 id "$user" >/dev/null 2>&1 || useradd -m -s /bin/bash "$user"
 echo "$user ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/molni-e2e
 
@@ -37,7 +37,7 @@ if [ ! -S /nix/var/nix/daemon-socket/socket ]; then
   for _ in $(seq 50); do [ -S /nix/var/nix/daemon-socket/socket ] && break; sleep 0.1; done
 fi
 
-# ── 2. The repos, as the installer would clone them (but from local copies) ─
+# ── 2. repos, as installer would clone them (but from local copies) ─
 rm -rf "$lshared"
 install -d -o "$user" "$lshared"
 copy_repo() { # <from> <to>
@@ -53,7 +53,7 @@ copy_repo "$here" "$lshared/molnios-install" # what the `molnios` command runs
 # A template, to check per-user rendering (@HOME@ -> this user's home).
 printf 'home=@HOME@ user=@USER@\n' >"$lshared/shared/config/e2e.in"
 
-# A small host and its user: a real switch, but minutes instead of an hour.
+# Small host and its user: real switch, but minutes instead of hour.
 # The user name is only the FILE name users/$user.nix.
 mkdir -p "$lshared/molnixos/hosts/$host"
 cat >"$lshared/molnixos/hosts/$host/default.nix" <<EOF
@@ -67,7 +67,7 @@ cat >"$lshared/molnixos/hosts/$host/default.nix" <<EOF
   homeModules = [ { molni.templates.".config/molni-e2e.txt" = "config/e2e.in"; } ];
 }
 EOF
-# (no yazi: its RAR-enabled 7-zip is unfree, so not in the binary cache and
+# (no yazi: its RAR-enabled 7-zip is unfree, so not in binary cache and
 # compiles from source - slow, and its source host may be blocked in CI.)
 cat >"$lshared/molnixos/users/$user.nix" <<'EOF'
 {
@@ -90,7 +90,7 @@ fi
 git -C "$lshared/molnixos" add -A
 chown -R "$user:" "$home"
 
-# ── 3. Run the installer as the user ───────────────────────────────────────
+# ── 3. Run installer as user ───────────────────────────────────────
 as_user() { sudo -u "$user" -H env MOLNI_FLAKE="$lshared/molnixos" MOLNI_SHARED="$lshared/shared" "$@"; }
 start=$(date +%s)
 # Sandboxes that block GitHub tarballs cannot `nix flake update`: keep the lock.
@@ -100,7 +100,7 @@ flags=(--yes -H "$host")
 as_user bash "$here/molnios.sh" "${flags[@]}" </dev/null
 first=$(($(date +%s) - start))
 
-# ── 4. Check the result ────────────────────────────────────────────────────
+# ── 4. Check result ────────────────────────────────────────────────────
 cfg=$home/.config
 check "fish came from the distro (native), not nix" test -x /usr/bin/fish
 check "zsh came from the distro (native)" test -x /usr/bin/zsh

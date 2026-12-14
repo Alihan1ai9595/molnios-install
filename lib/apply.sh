@@ -1,7 +1,7 @@
-# apply.sh - install native packages, then switch the nix configurations.
+# apply.sh - install native packages, then switch nix configurations.
 #
 # Order matters on other distros: native packages first (e.g. Hyprland from
-# pacman must exist before Home Manager writes a session that starts it), then
+# pacman must exist before Home Manager writes session that starts it), then
 # system-manager (root: /etc/nix/nix.conf, services), then Home Manager (user).
 
 # native_sync <flake> <host> <os> - packages + services whose source is "native".
@@ -30,7 +30,7 @@ native_sync() {
 }
 
 # native_install <os> - installs the globals NATIVE_PKGS (repo packages) and
-# NATIVE_AUR (Arch only). Shared by the nix presets and the no-nix preset.
+# NATIVE_AUR (Arch only). Shared by nix presets and no-nix preset.
 NATIVE_PKGS=()
 NATIVE_AUR=()
 native_install() {
@@ -66,7 +66,7 @@ apply_nix() {
       ;;
     darwin)
       info "darwin-rebuild switch (#$host)"
-      # First run: darwin-rebuild does not exist yet, so run it from the flake's
+      # First run: darwin-rebuild does not exist yet, so run it from flake's
       # own pinned nix-darwin input. Activation needs root since nix-darwin 25.05.
       # Absolute paths: sudo resets PATH on macOS and would not find nix.
       if exists darwin-rebuild; then
@@ -87,7 +87,7 @@ apply_nix() {
         run_cmd nixf run "$flake#system-manager" -- switch --flake "$flake#$host" --sudo
       fi
       info "home-manager switch (#$user@$host)"
-      # -b backup: an existing file in the way is renamed, never overwritten.
+      # -b backup: existing file in way is renamed, never overwritten.
       run_cmd nixf run "$flake#home-manager" -- switch --flake "$flake#$user@$host" -b backup
       gpu_setup "$flake" "$host" "$user"
       ;;
@@ -95,7 +95,7 @@ apply_nix() {
 }
 
 # Home Manager's non-NixOS GPU module needs a one-time root step that links
-# the nix GPU drivers to /run/opengl-driver. Re-running it is harmless.
+# nix GPU drivers to /run/opengl-driver. Re-running it is harmless.
 gpu_setup() {
   local flake=$1 host=$2 user=$3 pkg
   if [ "${DRY_RUN:-0}" = 1 ]; then
@@ -109,9 +109,9 @@ gpu_setup() {
   as_root "$pkg/bin/non-nixos-gpu-setup" || warn "GPU setup failed - nix GUI apps may not start"
 }
 
-# Offer the configured login shell: the DISTRO's fish/zsh (registry: native).
+# Offer configured login shell: DISTRO's fish/zsh (registry: native).
 # `command -v` is not enough - Home Manager's nix copy comes first in PATH,
-# and a login shell must never live in ~/.nix-profile.
+# and login shell must never live in ~/.nix-profile.
 login_shell() {
   local want dir path current
   current=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7) || current=${SHELL:-}
@@ -122,7 +122,7 @@ login_shell() {
       [ "$current" = "$path" ] && return 0
       if confirm "Use $path as your login shell?"; then
         grep -qx "$path" /etc/shells || as_root sh -c "echo '$path' >> /etc/shells"
-        # As root: a user's own chsh asks for the password.
+        # As root: user's own chsh asks for password.
         as_root chsh -s "$path" "$(id -un)"
       fi
       return 0

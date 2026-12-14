@@ -17,9 +17,9 @@
 #   With --preset native, step 4 uses plain package lists and symlinks
 #   instead of nix (fallback.sh).
 #
-# The v1 installer was removed in 2026-12 (see deprecated/ in git history).
-# Everything fetches the LATEST version by default (flake inputs, repos);
-# `--update` also upgrades every distro package. `--locked` keeps flake.lock.
+# V1 installer was removed in 2026-12 (see deprecated/ in git history).
+# Repos pulled to latest; flake.lock comes from git (molnixos CI bumps it daily).
+# `--update` also upgrades every distro package. `-fu` updates inputs locally.
 set -euo pipefail
 
 SELF=$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")
@@ -51,12 +51,12 @@ ${BOLD}Presets${RESET} (what to do when nix cannot install something well):
   -nn, --no-nix          same as --preset native (v1 flag).
 
 ${BOLD}Options:${RESET}
-  -u, --update           update EVERYTHING to the latest version: this
-                         installer, molnixos, your dotfiles, wallpapers, all
-                         flake inputs (nixpkgs, Home Manager...) and every
-                         distro package (pacman+AUR / apt / apk / Homebrew),
-                         then apply
-      --locked           keep flake.lock as it is (default: latest inputs)
+  -u, --update           update everything: this installer, molnixos (its
+                         flake.lock, bumped daily by CI), dotfiles, wallpapers
+                         and every distro package (pacman+AUR / apt / apk /
+                         Homebrew), then apply
+  -fu, --flake-update    also run "nix flake update" here (default: use the
+                         committed flake.lock, so the checkout stays clean)
   -H, --host NAME        host folder in molnixos/hosts (default: hostname)
   -fb, --flake-branch B      use branch B of molnixos
   -sb, --shared-branch B     use branch B of your dotfiles repo
@@ -86,7 +86,7 @@ ${BOLD}Examples:${RESET} $(basename "$0") --preset hybrid -dp      $(basename "$
 EOF
 }
 
-PRESET="" HOST="" UPDATE=0 FLAKE_UPDATE=1 PHOTOS=0 VIDEOS=0 GC=0 REBOOT=0
+PRESET="" HOST="" UPDATE=0 FLAKE_UPDATE=0 PHOTOS=0 VIDEOS=0 GC=0 REBOOT=0
 ASSUME_YES=0 DRY_RUN=0 NIX_INSTALLER=rust FLAKE_BRANCH="" SHARED_BRANCH="" INSTALLER_BRANCH=""
 
 parse_args() {
@@ -99,8 +99,8 @@ parse_args() {
       -sb | --shared-branch) SHARED_BRANCH=${2:?$1 needs a branch}; shift ;;
       -ib | --installer-branch) INSTALLER_BRANCH=${2:?$1 needs a branch}; shift ;;
       -u | --update) UPDATE=1 ;;
-      --locked) FLAKE_UPDATE=0 ;;
-      -fu | --flake-update) FLAKE_UPDATE=1 ;; # v1 flag; latest is the default now
+      --locked) FLAKE_UPDATE=0 ;; # default now, kept for old aliases
+      -fu | --flake-update) FLAKE_UPDATE=1 ;;
       -dp | --download-photos) PHOTOS=1 ;;
       -dv | --download-videos) VIDEOS=1 ;;
       -cg | --collect-garbage) GC=1 ;;
@@ -117,8 +117,8 @@ parse_args() {
   case "$NIX_INSTALLER" in rust | classic) ;; *) die "--nix-installer must be rust or classic" ;; esac
 }
 
-# --update / --installer-branch: pull this installer (or move it to the
-# branch) first, and restart it if it changed, so the rest runs the new code.
+# --update / --installer-branch: pull this installer (or move it to
+# branch) first, and restart it if it changed, so rest runs new code.
 self_update() {
   [ "${MOLNI_SELF_UPDATED:-0}" = 1 ] && return 0
   git -C "$SCRIPT_DIR" rev-parse --git-dir >/dev/null 2>&1 || return 0
@@ -144,7 +144,7 @@ media_if() {
   fi
 }
 
-# git and curl before anything else (the official nix installer needs both).
+# git and curl before anything else (official nix installer needs both).
 prerequisites() {
   local os=$1 missing=()
   exists git || missing+=(git)
@@ -160,7 +160,7 @@ prerequisites() {
   pkg_install "$os" "${missing[@]}"
 }
 
-# On NixOS the flake and dotfiles live in /etc/nixos (v1 layout), owned by you.
+# On NixOS flake and dotfiles live in /etc/nixos (v1 layout), owned by you.
 ensure_dir_owned() {
   local dir=$1
   [ -d "$dir" ] && [ -w "$dir" ] && return 0
@@ -212,7 +212,7 @@ main() {
   # ── With nix ─────────────────────────────────────────────────────────────
   nix_install "$os"
 
-  # 1. The flake, and this machine + this person in it.
+  # 1. flake, and this machine + this person in it.
   ensure_dir_owned "$flake"
   repo_sync molnixos "$flake" "$FLAKE_BRANCH"
   local new=0
@@ -228,7 +228,7 @@ main() {
     hardware_ensure "$flake" "$HOST"
   fi
 
-  # 2. Latest versions of every flake input (nixpkgs, Home Manager, ...).
+  # 2. Flake inputs: committed lock (CI bumps daily); -fu updates here instead.
   if [ "$FLAKE_UPDATE" = 1 ]; then
     info "updating flake inputs to their latest versions"
     run_cmd nixf flake update --flake "$flake"
@@ -236,7 +236,7 @@ main() {
     run_cmd nixf flake lock "$flake" # only adds missing inputs
   fi
 
-  # A dry run does not really create a new host, so read its template instead.
+  # Dry run does not create new host, so read its template instead.
   local info_host=$HOST
   [ "$DRY_RUN" = 1 ] && [ "$new" = 1 ] && info_host=$(host_template "$os")
 
@@ -272,7 +272,7 @@ main() {
   fi
   native_sync "$flake" "$info_host" "$os"
 
-  # 5. Switch to the new configuration.
+  # 5. Switch to new configuration.
   apply_nix "$flake" "$HOST" "$os" "$user"
   [ "$os" = nixos ] || [ "$os" = darwin ] || login_shell
 
