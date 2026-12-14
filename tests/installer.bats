@@ -121,6 +121,43 @@ EOF
   ! grep -q users "$flake/hosts/example-arch/default.nix"
 }
 
+# ── hardware_ensure (NixOS) ──────────────────────────────────────────────
+hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the real one
+  flake="$TMP/flake"
+  mkdir -p "$flake/hosts/mybox"
+  echo 'hosts/*/hardware-configuration.nix' >"$flake/.gitignore"
+  git -C "$flake" init -q
+  export MOLNI_HW_SOURCE="$TMP/etc-hw.nix"
+  echo '{ fileSystems."/".device = "/dev/disk/by-uuid/1"; }' >"$MOLNI_HW_SOURCE"
+}
+
+@test "hardware_ensure: copies /etc/nixos's file and stages it although ignored" {
+  hw_flake
+  hardware_ensure "$flake" mybox
+  cmp -s "$MOLNI_HW_SOURCE" "$flake/hosts/mybox/hardware-configuration.nix"
+  git -C "$flake" diff --cached --name-only | grep -qx 'hosts/mybox/hardware-configuration.nix'
+  # Staged only: nothing was committed.
+  ! git -C "$flake" rev-parse -q --verify HEAD
+}
+
+@test "hardware_ensure: an existing file is kept, a different one only warns" {
+  hw_flake
+  echo '{ mine = true; }' >"$flake/hosts/mybox/hardware-configuration.nix"
+  run hardware_ensure "$flake" mybox
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"differs from"* ]]
+  grep -q mine "$flake/hosts/mybox/hardware-configuration.nix"
+  git -C "$flake" diff --cached --name-only | grep -qx 'hosts/mybox/hardware-configuration.nix'
+}
+
+@test "hardware_ensure: --dry-run changes nothing" {
+  hw_flake
+  DRY_RUN=1 run hardware_ensure "$flake" mybox
+  [ ! -e "$flake/hosts/mybox/hardware-configuration.nix" ]
+  [[ "$output" == *"[dry-run]"*"cp $MOLNI_HW_SOURCE"* ]]
+  [[ "$output" == *"git -C $flake add -f -- hosts/mybox/hardware-configuration.nix"* ]]
+}
+
 @test "host_set: replaces an existing key, inserts a missing one after os" {
   printf '{\n  os = "arch";\n  preset = "nix";\n  system = "x";\n}\n' >"$TMP/h.nix"
   host_set "$TMP/h.nix" preset '"hybrid"'

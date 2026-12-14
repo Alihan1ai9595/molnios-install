@@ -49,7 +49,7 @@ molnios-install/molnios.sh
 
 | OS | Before running | What the script does |
 | :--- | :--- | :--- |
-| NixOS | nothing | `nixos-rebuild switch` with hosts/MolniPC as the template |
+| NixOS | nothing | copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` (staged with `git add -f`, never committed), `nixos-rebuild switch` with hosts/MolniPC as the template |
 | macOS | `xcode-select --install` | installs nix + Homebrew (nix-homebrew), `darwin-rebuild switch` |
 | Arch | nothing | nix, pacman/AUR packages nix cannot do well, system-manager, Home Manager |
 | Debian/Ubuntu | nothing | nix, apt packages, system-manager, Home Manager |
@@ -92,7 +92,6 @@ molnios.sh --help
 
 How it works, the per-OS matrix and the roadmap:
 [molnixos/docs/PLAN.md](https://github.com/al1h3n/molnixos/blob/main/docs/PLAN.md).
-The previous installer is kept in [`deprecated/v1/`](deprecated/v1/).
 
 ### Tests
 ```bash

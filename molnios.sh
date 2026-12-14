@@ -17,7 +17,7 @@
 #   With --preset native, step 4 uses plain package lists and symlinks
 #   instead of nix (fallback.sh).
 #
-# The old v1 installer is in deprecated/v1/.
+# The v1 installer was removed in 2026-12 (see deprecated/ in git history).
 # Everything fetches the LATEST version by default (flake inputs, repos);
 # `--update` also upgrades every distro package. `--locked` keeps flake.lock.
 set -euo pipefail
@@ -223,6 +223,9 @@ main() {
   if [ -n "$PRESET" ]; then
     host_set "$flake/hosts/$HOST/default.nix" preset "\"$PRESET\""
     run_cmd git -C "$flake" add "hosts/$HOST"
+  fi
+  if [ "$os" = nixos ]; then
+    hardware_ensure "$flake" "$HOST"
   fi
 
   # 2. Latest versions of every flake input (nixpkgs, Home Manager, ...).

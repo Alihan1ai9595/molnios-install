@@ -64,21 +64,48 @@ host_ensure() {
     -e "s|^\(  system = \)\"[^\"]*\";|\1\"$system\";|" \
     -e "1s|^# [^ ]* - .*|# $host - created by molnios.sh from hosts/$template.|" \
     "$dir/default.nix"
+  # The template's hardware file belongs to another machine (hardware_ensure
+  # puts this one's in place).
   run_cmd rm -f "$dir/default.nix.bak" "$dir/hardware-configuration.nix"
   # Only you on this machine (without the line: every user in users/).
   host_set "$dir/default.nix" users "[ \"$user\" ]"
-
-  if [ "$os" = nixos ]; then
-    # The one file that must come from this exact machine.
-    info "generating hardware-configuration.nix"
-    if [ "${DRY_RUN:-0}" = 1 ]; then
-      run_cmd nixos-generate-config --show-hardware-config
-    else
-      nixos-generate-config --show-hardware-config >"$dir/hardware-configuration.nix"
-    fi
-  fi
   run_cmd git -C "$flake" add "hosts/$host"
   ok "hosts/$host created - review it, it is yours to edit"
+}
+
+# hardware_ensure <flake dir> <host> - NixOS: hosts/<host>/hardware-configuration.nix.
+# The one file that must come from this exact machine, so molnixos never
+# commits it (.gitignore). It is copied from /etc/nixos, where the NixOS
+# installer wrote it (generated when that is missing), on every run, so an
+# existing host checked out on a new machine works too. Flakes only see files
+# git knows about, so it is staged with `git add -f` - staged, not committed:
+# `git pull --ff-only` keeps working and it is never pushed by accident.
+# MOLNI_HW_SOURCE lets tests use another source file.
+hardware_ensure() {
+  local flake=$1 host=$2
+  local rel="hosts/$host/hardware-configuration.nix"
+  local file="$flake/$rel" src=${MOLNI_HW_SOURCE:-/etc/nixos/hardware-configuration.nix}
+
+  if [ -f "$file" ]; then
+    if [ -r "$src" ] && ! cmp -s "$src" "$file"; then
+      warn "$rel differs from $src - keeping $rel (yours to edit)"
+    fi
+  elif [ -r "$src" ]; then
+    info "copying $src -> $rel"
+    run_cmd cp "$src" "$file"
+  else
+    info "generating $rel"
+    if [ "${DRY_RUN:-0}" = 1 ]; then
+      as_root nixos-generate-config --show-hardware-config
+    else
+      as_root nixos-generate-config --show-hardware-config >"$file" ||
+        die "nixos-generate-config failed - cannot build without $rel"
+    fi
+  fi
+
+  if ! git -C "$flake" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+    run_cmd git -C "$flake" add -f -- "$rel"
+  fi
 }
 
 # host_value <flake> <host> <expr over the host info> - read data from the flake.

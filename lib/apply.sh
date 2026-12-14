@@ -73,7 +73,7 @@ apply_nix() {
         as_root "$(command -v darwin-rebuild)" switch --flake "$flake#$host"
       else
         as_root "$(command -v nix)" --extra-experimental-features 'nix-command flakes' \
-          run_cmd "$flake#darwin-rebuild" -- switch --flake "$flake#$host"
+          run "$flake#darwin-rebuild" -- switch --flake "$flake#$host"
       fi
       ;;
     arch | debian | alpine)
