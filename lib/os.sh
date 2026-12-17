@@ -102,7 +102,13 @@ pkg_refresh() {
 
 # system_upgrade <os> - upgrade EVERY distro package to the latest version
 # (molnios.sh --update). nix packages are updated by `nix flake update`.
+# MOLNI_NO_SYSTEM_UPGRADE=1 skips it (tests/e2e.sh: CI runner has hundreds of
+# preinstalled packages, upgrading them is slow and breaks on service hooks).
 system_upgrade() {
+  if [ "${MOLNI_NO_SYSTEM_UPGRADE:-0}" = 1 ]; then
+    info "distro upgrade skipped (MOLNI_NO_SYSTEM_UPGRADE=1)"
+    return 0
+  fi
   case "$1" in
     arch)
       as_root pacman -Syu --noconfirm

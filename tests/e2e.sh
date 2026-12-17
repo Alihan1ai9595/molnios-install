@@ -91,7 +91,7 @@ git -C "$lshared/molnixos" add -A
 chown -R "$user:" "$home"
 
 # ── 3. Run installer as user ───────────────────────────────────────
-as_user() { sudo -u "$user" -H env -C "$home" MOLNI_FLAKE="$lshared/molnixos" MOLNI_SHARED="$lshared/shared" "$@"; }
+as_user() { sudo -u "$user" -H env -C "$home" MOLNI_FLAKE="$lshared/molnixos" MOLNI_SHARED="$lshared/shared" MOLNI_NO_SYSTEM_UPGRADE=1 "$@"; }
 # Run the user's own copy: test user cannot enter caller's home (GitHub
 # runner /home/runner is 750, exit 126). Same path as `molnios` command, so
 # installer does not re-clone itself.
@@ -121,6 +121,8 @@ check "molnios command on PATH runs the installer" "$home/.nix-profile/bin/molni
 check "login shell is the distro's fish" test "$(getent passwd "$user" | cut -d: -f7)" = /usr/bin/fish
 
 # ── 5. Second run = update: must succeed and change nothing important ──────
+# Distro upgrade skipped (as_user: MOLNI_NO_SYSTEM_UPGRADE=1): it would upgrade
+# whole runner image, not MolniOS (bats covers system_upgrade commands).
 start=$(date +%s)
 check "second run (--update) succeeds" as_user bash "$installer" "${flags[@]}" --update </dev/null
 second=$(($(date +%s) - start))

@@ -194,6 +194,12 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   [[ "$output" != *"pacman -Sy "* ]]
 }
 
+@test "system_upgrade: MOLNI_NO_SYSTEM_UPGRADE=1 skips it" {
+  MOLNI_NO_SYSTEM_UPGRADE=1 DRY_RUN=1 run system_upgrade debian
+  [ "$status" -eq 0 ]
+  [[ "$output" != *apt-get* ]]
+}
+
 @test "system_upgrade: upgrades every distro package" {
   DRY_RUN=1 run system_upgrade arch
   [[ "$output" == *"pacman -Syu --noconfirm"* ]]
