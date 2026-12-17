@@ -122,8 +122,13 @@ login_shell() {
       [ "$current" = "$path" ] && return 0
       if confirm "Use $path as your login shell?"; then
         grep -qx "$path" /etc/shells || as_root sh -c "echo '$path' >> /etc/shells"
-        # As root: user's own chsh asks for password.
-        as_root chsh -s "$path" "$(id -un)"
+        # usermod (shadow) skips PAM: chsh asks for a password even via sudo
+        # on some distros (CI user has none). macOS / bare Alpine: chsh.
+        if exists usermod; then
+          as_root usermod -s "$path" "$(id -un)"
+        else
+          as_root chsh -s "$path" "$(id -un)"
+        fi
       fi
       return 0
     done

@@ -33,6 +33,11 @@ repo_sync() {
       repo_switch "$name" "$dir" "$branch"
       return
     fi
+    # No upstream (local copy, e.g. tests/e2e.sh): nothing to pull.
+    if ! git -C "$dir" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+      info "$name: no upstream branch, using as is ($dir)"
+      return 0
+    fi
     info "updating $name"
     run_cmd git -C "$dir" pull --ff-only ||
       warn "$name: could not fast-forward (local changes?). Left as is: $dir"

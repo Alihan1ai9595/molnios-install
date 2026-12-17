@@ -285,6 +285,15 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   [ -e "$media/video/b.mp4" ] # v1 bug: the second repo never arrived
 }
 
+@test "repo_sync: local checkout without upstream is used as is" {
+  # tests/e2e.sh copies repos without remotes: no pull, no warning.
+  git -C "$TMP" init -q local
+  run repo_sync molnixos "$TMP/local"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"no upstream branch"* ]]
+  [[ "$output" != *"could not fast-forward"* ]]
+}
+
 # ── argument parsing (whole script) ──────────────────────────────────────
 @test "molnios.sh: rejects unknown options and bad presets" {
   run bash "$ROOT/molnios.sh" --bogus
