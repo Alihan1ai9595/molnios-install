@@ -91,13 +91,15 @@ git -C "$lshared/molnixos" add -A
 chown -R "$user:" "$home"
 
 # ── 3. Run installer as user ───────────────────────────────────────
-as_user() { sudo -u "$user" -H env MOLNI_FLAKE="$lshared/molnixos" MOLNI_SHARED="$lshared/shared" "$@"; }
+as_user() { sudo -u "$user" -H env -C "$home" MOLNI_FLAKE="$lshared/molnixos" MOLNI_SHARED="$lshared/shared" "$@"; }
+# Run the user's own copy: test user cannot enter caller's home (GitHub
+# runner /home/runner is 750, exit 126). Same path as `molnios` command, so
+# installer does not re-clone itself.
+installer=$lshared/molnios-install/molnios.sh
 start=$(date +%s)
-# Sandboxes that block GitHub tarballs cannot `nix flake update`: keep the lock.
-flags=(--yes -H "$host")
-[ "${MOLNI_GITIFY:-0}" = 1 ] && flags+=(--locked)
+flags=(--yes -H "$host") # committed flake.lock is default (no `nix flake update`)
 # </dev/null: a prompt that slipped through must fail the test, not hang it.
-as_user bash "$here/molnios.sh" "${flags[@]}" </dev/null
+as_user bash "$installer" "${flags[@]}" </dev/null
 first=$(($(date +%s) - start))
 
 # ── 4. Check result ────────────────────────────────────────────────────
@@ -120,7 +122,7 @@ check "login shell is the distro's fish" test "$(getent passwd "$user" | cut -d:
 
 # ── 5. Second run = update: must succeed and change nothing important ──────
 start=$(date +%s)
-check "second run (--update) succeeds" as_user bash "$here/molnios.sh" "${flags[@]}" --update </dev/null
+check "second run (--update) succeeds" as_user bash "$installer" "${flags[@]}" --update </dev/null
 second=$(($(date +%s) - start))
 
 echo
