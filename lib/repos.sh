@@ -25,6 +25,9 @@ repo_url() {
 # Local edits are never thrown away: if pull cannot fast-forward, it stops
 # with message instead. With branch, clone is moved to that branch
 # first (and stays on it: later runs pull that branch).
+# has_upstream <dir> - current branch tracks a remote branch.
+has_upstream() { git -C "$1" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; }
+
 repo_sync() {
   local name=$1 dir=$2 branch=${3:-} url
   url=$(repo_url "$1")
@@ -34,7 +37,7 @@ repo_sync() {
       return
     fi
     # No upstream (local copy, e.g. tests/e2e.sh): nothing to pull.
-    if ! git -C "$dir" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    if ! has_upstream "$dir"; then
       info "$name: no upstream branch, using as is ($dir)"
       return 0
     fi

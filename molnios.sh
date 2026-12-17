@@ -121,10 +121,12 @@ parse_args() {
 # branch) first, and restart it if it changed, so rest runs new code.
 self_update() {
   [ "${MOLNI_SELF_UPDATED:-0}" = 1 ] && return 0
-  git -C "$SCRIPT_DIR" rev-parse --git-dir >/dev/null 2>&1 || return 0
   local before after
-  before=$(git -C "$SCRIPT_DIR" rev-parse HEAD)
-  if [ -n "$INSTALLER_BRANCH" ]; then
+  # Not a git checkout, or one without commits (tests/e2e.sh copy): nothing to pull.
+  before=$(git -C "$SCRIPT_DIR" rev-parse -q --verify HEAD 2>/dev/null) || return 0
+  if [ -z "$INSTALLER_BRANCH" ] && ! has_upstream "$SCRIPT_DIR"; then
+    return 0
+  elif [ -n "$INSTALLER_BRANCH" ]; then
     repo_sync molnios-install "$SCRIPT_DIR" "$INSTALLER_BRANCH"
   else
     git -C "$SCRIPT_DIR" pull --ff-only -q 2>/dev/null || { warn "installer: could not fast-forward, using this version"; return 0; }

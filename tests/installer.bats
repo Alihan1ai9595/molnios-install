@@ -294,6 +294,19 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   [[ "$output" != *"could not fast-forward"* ]]
 }
 
+@test "self_update: checkout without commits or upstream is skipped" {
+  # molnios.sh runs main when sourced: load only this function.
+  eval "$(sed -n '/^self_update() {/,/^}/p' "$ROOT/molnios.sh")"
+  git -C "$TMP" init -q inst
+  SCRIPT_DIR="$TMP/inst" INSTALLER_BRANCH=""
+  run self_update # no commits: HEAD does not exist
+  [ "$status" -eq 0 ]
+  git -C "$TMP/inst" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+  run self_update # commits, no upstream
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"could not fast-forward"* ]]
+}
+
 # ── argument parsing (whole script) ──────────────────────────────────────
 @test "molnios.sh: rejects unknown options and bad presets" {
   run bash "$ROOT/molnios.sh" --bogus
