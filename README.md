@@ -70,7 +70,7 @@ and `molnixos/hosts/<hostname>/` (the machine) for you; edit them any time.
 molnios --update              # everything: installer, repos (incl. flake.lock),
                               # all distro packages, then apply
 ```
-After first run `molnios` is on PATH (also `u` / `ml` in fish and zsh).
+After first run `molnios` is on PATH (also `ml` in fish and zsh; `u` runs `topgrade`, which calls `molnios --update`).
 molnixos CI bumps `flake.lock` to newest inputs daily; runs use that lock.
 `-fu` runs `nix flake update` locally instead.
 

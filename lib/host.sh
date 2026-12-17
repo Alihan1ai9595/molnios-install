@@ -1,6 +1,6 @@
 # host.sh - make sure molnixos has a hosts/<hostname>/ for this machine.
 #
-# A new machine gets a copy of hosts/example-<os>/ (or MolniPC for NixOS) with
+# A new machine gets a copy of hosts/example-<os>/ (or nixOS-MolniPC for NixOS) with
 # `system` and `users = [ "<you>" ];` filled in. A new person gets
 # users/<login>.nix from users/_template.nix - the file NAME is the login, so
 # no user name is written anywhere else. Flakes only see files git tracks, so
@@ -9,7 +9,7 @@
 # host_template <os> - which host folder a new machine starts from.
 host_template() {
   case "$1" in
-    nixos) echo MolniPC ;;
+    nixos) echo nixOS-MolniPC ;;
     darwin) echo ManiacPC ;;
     *) echo "example-$1" ;;
   esac
@@ -119,6 +119,11 @@ host_value() {
 # (e.g. dotfiles.repo), or default when user is not on that host yet.
 user_value() {
   host_value "$1" "$2" "h: toString ((h.perUser.\"$3\" or { }).$4 or \"$5\")" 2>/dev/null || printf '%s' "$5"
+}
+
+# distro_value <flake> <host> <field> <default> - a name from molnixos distro.nix.
+distro_value() {
+  host_value "$1" "$2" "h: toString (h.distro.$3 or \"$4\")" 2>/dev/null || printf '%s' "$4"
 }
 
 # host_list <flake> <host> <attr> <key> - one list from the host info, one per line.

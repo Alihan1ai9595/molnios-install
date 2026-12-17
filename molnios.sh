@@ -242,14 +242,18 @@ main() {
 
   # 3. Your dotfiles (repo and folder come from your user file / profiles),
   #    this installer (for the `molnios` command) and wallpapers.
-  local dot_repo
-  dot_repo=$(user_value "$flake" "$info_host" "$user" dotfiles.repo al1h3n/molnios-shared)
+  # Repo and branch: CLI flag > your files (dotfiles / installer) > distro.nix.
+  local dot_repo dot_branch inst_repo inst_branch
+  dot_repo=$(user_value "$flake" "$info_host" "$user" dotfiles.repo "$(distro_value "$flake" "$info_host" dotfilesRepo molnios-shared)")
+  dot_branch=${SHARED_BRANCH:-$(user_value "$flake" "$info_host" "$user" dotfiles.branch "$(distro_value "$flake" "$info_host" dotfilesBranch "")")}
+  inst_repo=$(user_value "$flake" "$info_host" "$user" installer.repo "$(distro_value "$flake" "$info_host" installerRepo molnios-install)")
+  inst_branch=${INSTALLER_BRANCH:-$(user_value "$flake" "$info_host" "$user" installer.branch "$(distro_value "$flake" "$info_host" installerBranch "")")}
   shared=${MOLNI_SHARED:-$(user_value "$flake" "$info_host" "$user" dotfiles.path "$lshared/shared")}
   installer=$(host_value "$flake" "$info_host" 'h: h.installerPath' 2>/dev/null || echo "$lshared/molnios-install")
   ensure_dir_owned "$shared"
-  repo_sync "$dot_repo" "$shared" "$SHARED_BRANCH"
+  repo_sync "$dot_repo" "$shared" "$dot_branch"
   if [ "$(cd "$SCRIPT_DIR" && pwd -P)" != "$(cd "$installer" 2>/dev/null && pwd -P)" ]; then
-    repo_sync molnios-install "$installer" "$INSTALLER_BRANCH"
+    repo_sync "$inst_repo" "$installer" "$inst_branch"
   fi
   media_if "$PHOTOS" "$media" molnios-media-static
   media_if "$VIDEOS" "$media" molnios-media-dynamic

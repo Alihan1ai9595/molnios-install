@@ -91,7 +91,7 @@ osrelease() { printf '%s\n' "$@" >"$TMP/os-release"; export MOLNI_OS_RELEASE="$T
 }
 
 @test "host_template: one template per OS" {
-  [ "$(host_template nixos)" = MolniPC ]
+  [ "$(host_template nixos)" = nixOS-MolniPC ]
   [ "$(host_template darwin)" = ManiacPC ]
   [ "$(host_template arch)" = example-arch ]
   [ "$(host_template alpine)" = example-alpine ]
