@@ -38,15 +38,69 @@ This project represents a complete overhaul of the Wayland experience, designed 
 
 ## ✅ Installation
 
-Just type any of these commands:
+One script for **NixOS, macOS, Arch, Debian and Alpine** (and derivatives:
+Manjaro, EndeavourOS, CachyOS, Ubuntu, Mint...). Run it as your normal user;
+it asks for `sudo` only where it must.
 
-```
-git clone --depth=1 --filter=blob:none https://github.com/al1h3n/molnios-install
-git clone --depth=1 --filter=blob:none https://gitlab.com/al1h3n/molnios-install
-git clone --depth=1 --filter=blob:none https://codeberg.org/al1h3n/molnios-install
+```bash
+git clone --depth=1 https://github.com/al1h3n/molnios-install   # or gitlab.com / codeberg.org
+molnios-install/molnios.sh
 ```
 
-<!-- > ## PLEASE, DON'T USE THIS WITHOUT -f FLAG WHEN INSTALLING (or it won't properly work, known bug) -->
+| OS | Before running | What the script does |
+| :--- | :--- | :--- |
+| NixOS | nothing | copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` (staged with `git add -f`, never committed), `nixos-rebuild switch` with hosts/MolniPC as the template |
+| macOS | `xcode-select --install` | installs nix + Homebrew (nix-homebrew), `darwin-rebuild switch` |
+| Arch | nothing | nix, pacman/AUR packages nix cannot do well, system-manager, Home Manager |
+| Debian/Ubuntu | nothing | nix, apt packages, system-manager, Home Manager |
+| Alpine | `apk add bash git curl` | nix from apk (OpenRC), apk packages, Home Manager |
+
+### Presets: what to do when nix cannot install something
+```bash
+molnios.sh                    # --preset nix: nix wherever it works (default)
+molnios.sh --preset hybrid    # GUI apps from the distro package manager too
+molnios.sh --preset native    # no nix at all: distro packages + plain symlinks
+```
+
+It creates `molnixos/users/<your login>.nix` (your profiles, apps and dotfiles)
+and `molnixos/hosts/<hostname>/` (the machine) for you; edit them any time.
+
+### Updating
+```bash
+molnios --update              # everything: installer, repos (incl. flake.lock),
+                              # all distro packages, then apply
+```
+After first run `molnios` is on PATH (also `ml` in fish and zsh; `u` runs `topgrade`, which calls `molnios --update`).
+molnixos CI bumps `flake.lock` to newest inputs daily; runs use that lock.
+`-fu` runs `nix flake update` locally instead.
+
+### Testing a branch (without merging to main)
+```bash
+molnios -fb feat/improvement          # molnixos on branch feat/improvement
+molnios -sb feat/improvement          # your dotfiles repo on that branch
+molnios -ib feat/improvement          # this installer on that branch
+molnios -fb main                      # back to main
+```
+The clone stays on the branch: later `molnios --update` runs pull that branch.
+Uncommitted edits move along; if they clash with the branch nothing is switched.
+
+### Useful flags
+```bash
+molnios.sh --dry-run          # show every command, change nothing
+molnios.sh -dp -dv            # download photo / video wallpapers (~711 MiB / ~2.1 GiB)
+molnios.sh --help
+```
+
+How it works, the per-OS matrix and the roadmap:
+[molnixos/docs/PLAN.md](https://github.com/al1h3n/molnixos/blob/main/docs/PLAN.md).
+
+### Tests
+```bash
+nix run nixpkgs#bats -- tests/                             # unit tests (no root, no network)
+shellcheck -x -s bash molnios.sh lib/*.sh
+sudo tests/e2e.sh ../molnixos ../molnios-shared            # real install, disposable machines only
+```
+
 ## 🛠️ The Tech Stack
 
 | Category       | Application(s)                                                                                                                                                                                  | Description                                                                                                                                                                                                                                                                                            |
