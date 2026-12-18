@@ -457,3 +457,30 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   nixf() { return 1; }
   [ "$(host_for_name "$TMP/flake" newbox)" = newbox ]
 }
+
+# ── bundled short flags ──────────────────────────────────────────────────
+@test "split_flags: longest match, value flag last" {
+  . "$ROOT/molnios.sh"
+  [ "$(split_flags -udpcgH | tr '\n' ' ')" = "-u -dp -cg -H " ]
+  [ "$(split_flags -np | tr '\n' ' ')" = "-np " ]
+  [ "$(split_flags -ufudv | tr '\n' ' ')" = "-u -fu -dv " ]
+  run split_flags -Hu
+  [ "$status" -eq 2 ]
+  run split_flags -uq
+  [ "$status" -eq 1 ]
+}
+
+@test "molnios.sh: bad bundles fail with a clear message" {
+  run bash "$ROOT/molnios.sh" -uq
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unknown option: -uq"* ]]
+  run bash "$ROOT/molnios.sh" -Hu x
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"must end the bundle"* ]]
+}
+
+@test "parse_args: -udpcgH host sets the same as separate flags" {
+  . "$ROOT/molnios.sh"
+  parse_args -udpcgH nixOS-MolniPC -nc
+  [ "$UPDATE" = 1 ] && [ "$PHOTOS" = 1 ] && [ "$GC" = 1 ] && [ "$HOST" = nixOS-MolniPC ] && [ "$CACHES" = 0 ]
+}

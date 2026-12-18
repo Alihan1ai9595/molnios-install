@@ -82,6 +82,9 @@ ${BOLD}Options:${RESET}
       --nix-installer rust|classic   how to install nix (default: rust)
   -h, --help             this help
 
+Short flags bundle: -udpcgH nixOS-MolniPC = -u -dp -cg -H nixOS-MolniPC
+(a flag with a value, like -H, goes last).
+
 ${BOLD}Who and what:${RESET} molnixos/users/<login>.nix (created for you on the first run)
 picks your profiles (gaming, dev, media...), apps and dotfiles repo;
 molnixos/hosts/<host>/ describes the machine. See molnixos/docs/PLAN.md.
@@ -100,7 +103,33 @@ PRESET="" HOST="" UPDATE=0 FLAKE_UPDATE=0 PHOTOS=0 VIDEOS=0 GC=0 REBOOT=0
 ASSUME_YES=0 DRY_RUN=0 NIX_INSTALLER=rust FLAKE_BRANCH="" SHARED_BRANCH="" INSTALLER_BRANCH=""
 CACHES="" NIX_CONF_MODE=merge # CACHES: "" = as host file says, 0/1 = --no-caches/--caches
 
+# Short flags may be bundled: "-udpcgH host" = "-u -dp -cg -H host".
+# Split by longest match, so -np stays --yes (not -n -p) and -nn --no-nix.
+# A flag that takes a value (-H -p -fb -sb -ib) has to come last.
+SHORT_FLAGS="fu dp dv cg re np nn nc fb sb ib u y n p H h" # two-letter first
+VALUE_FLAGS=" H p fb sb ib "
+split_flags() {
+  local rest=${1#-} f
+  [ -n "$rest" ] || return 1
+  while [ -n "$rest" ]; do
+    for f in $SHORT_FLAGS; do
+      case "$rest" in
+        "$f"*)
+          rest=${rest#"$f"}
+          case "$VALUE_FLAGS" in *" $f "*)
+            [ -z "$rest" ] || { printf '%serror%s -%s takes a value, so it must end the bundle: %s\n' "$RED" "$RESET" "$f" "$1" >&2; return 2; } ;;
+          esac
+          printf '%s\n' "-$f"
+          continue 2
+          ;;
+      esac
+    done
+    return 1
+  done
+}
+
 parse_args() {
+  local split split_args
   while [ $# -gt 0 ]; do
     case "$1" in
       -p | --preset) PRESET=${2:-}; shift ;;
@@ -123,6 +152,13 @@ parse_args() {
       -n | --dry-run) DRY_RUN=1 ;;
       --nix-installer) NIX_INSTALLER=${2:-}; shift ;;
       -h | --help | -\?) usage; exit 0 ;;
+      -[!-]?*)
+        split=$(split_flags "$1") || { [ $? = 2 ] && exit 1; usage >&2; die "unknown option: $1"; }
+        read_into split_args <<<"$split"
+        shift
+        set -- "${split_args[@]}" "$@"
+        continue
+        ;;
       *) usage >&2; die "unknown option: $1" ;;
     esac
     shift
@@ -320,4 +356,5 @@ main() {
   [ "$REBOOT" = 0 ] || as_root reboot
 }
 
-main "$@"
+# Sourced (tests): only define functions.
+[ "${BASH_SOURCE[0]}" != "$0" ] || main "$@"
