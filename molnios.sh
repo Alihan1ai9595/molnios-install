@@ -214,12 +214,20 @@ prerequisites() {
 }
 
 # On NixOS flake and dotfiles live in /etc/nixos (v1 layout), owned by you.
+# Missing folders are made as you; sudo only when the nearest existing parent
+# is not yours (/etc/nixos), and then every folder it makes is chowned to you.
 ensure_dir_owned() {
-  local dir=$1
+  local dir=$1 top=$1 first=$1
   [ -d "$dir" ] && [ -w "$dir" ] && return 0
-  [ -w "$(dirname "$dir")" ] && return 0
-  as_root mkdir -p "$dir"
-  as_root chown "$(id -u):$(id -g)" "$dir"
+  while [ ! -e "$top" ]; do first=$top; top=$(dirname "$top"); done
+  if [ "$top" != "$dir" ] && [ -w "$top" ]; then
+    run_cmd mkdir -p "$dir"
+  elif [ "$top" = "$dir" ]; then
+    as_root chown "$(id -u):$(id -g)" "$dir"
+  else
+    as_root mkdir -p "$dir"
+    as_root chown -R "$(id -u):$(id -g)" "$first"
+  fi
 }
 
 main() {
@@ -312,6 +320,7 @@ main() {
   ensure_dir_owned "$shared"
   repo_sync "$dot_repo" "$shared" "$dot_branch"
   if [ "$(cd "$SCRIPT_DIR" && pwd -P)" != "$(cd "$installer" 2>/dev/null && pwd -P)" ]; then
+    ensure_dir_owned "$installer"
     repo_sync "$inst_repo" "$installer" "$inst_branch"
   fi
   media_if "$PHOTOS" "$media" molnios-media-static
