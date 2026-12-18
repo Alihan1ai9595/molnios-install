@@ -88,6 +88,8 @@ Uncommitted edits move along; if they clash with the branch nothing is switched.
 ```bash
 molnios.sh --dry-run          # show every command, change nothing
 molnios.sh -dp -dv            # download photo / video wallpapers (~711 MiB / ~2.1 GiB)
+molnios.sh --no-caches        # cache.nixos.org only (caches = false; in the host file)
+molnios.sh --nix-conf temp    # caches only for this run; your own nix.conf mirrors come back
 molnios.sh --help
 ```
 

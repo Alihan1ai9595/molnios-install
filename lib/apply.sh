@@ -62,7 +62,7 @@ apply_nix() {
   case "$os" in
     nixos)
       info "nixos-rebuild switch (#$host)"
-      as_root nixos-rebuild switch --flake "$flake#$host"
+      as_root nixos-rebuild switch --flake "$flake#$host" ${CACHE_OPTS[@]+"${CACHE_OPTS[@]}"}
       ;;
     darwin)
       info "darwin-rebuild switch (#$host)"
@@ -70,10 +70,10 @@ apply_nix() {
       # own pinned nix-darwin input. Activation needs root since nix-darwin 25.05.
       # Absolute paths: sudo resets PATH on macOS and would not find nix.
       if exists darwin-rebuild; then
-        as_root "$(command -v darwin-rebuild)" switch --flake "$flake#$host"
+        as_root "$(command -v darwin-rebuild)" switch --flake "$flake#$host" ${CACHE_OPTS[@]+"${CACHE_OPTS[@]}"}
       else
         as_root "$(command -v nix)" --extra-experimental-features 'nix-command flakes' \
-          run "$flake#darwin-rebuild" -- switch --flake "$flake#$host"
+          run "$flake#darwin-rebuild" -- switch --flake "$flake#$host" ${CACHE_OPTS[@]+"${CACHE_OPTS[@]}"}
       fi
       ;;
     arch | debian | alpine)

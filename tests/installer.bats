@@ -6,7 +6,7 @@
 setup() {
   ROOT="$BATS_TEST_DIRNAME/.."
   # shellcheck source=../lib/common.sh
-  for f in common os nix repos host apply fallback; do . "$ROOT/lib/$f.sh"; done
+  for f in common os nix repos host caches apply fallback; do . "$ROOT/lib/$f.sh"; done
   TMP=$(mktemp -d)
   export HOME="$TMP/home"
   mkdir -p "$HOME"
@@ -327,4 +327,133 @@ hw_flake() { # a molnixos-like repo that git-ignores hardware files, like the re
   [ "$status" -eq 0 ]
   [[ "$output" == *"--preset native"* ]]
   [[ "$output" == *"--flake-update"* ]]
+}
+
+# ── binary caches (lib/caches.sh) ────────────────────────────────────────
+@test "nixconf_merge: comments-only file is emptied, caches written" {
+  printf '# my notes\n\n# more\n' >"$TMP/nix.conf"
+  run nixconf_merge "$TMP/nix.conf" "https://a https://b" "a:1 b:2"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"my notes"* ]]
+  [[ "$output" == *"extra-substituters = https://a https://b"* ]]
+  [[ "$output" == *"extra-trusted-public-keys = a:1 b:2"* ]]
+}
+
+@test "nixconf_merge: settings kept, block appended once" {
+  printf 'build-users-group = nixbld\nexperimental-features = nix-command flakes\n' >"$TMP/nix.conf"
+  nixconf_merge "$TMP/nix.conf" "https://a" "a:1" >"$TMP/new"
+  grep -qx 'build-users-group = nixbld' "$TMP/new"
+  grep -qx 'extra-substituters = https://a' "$TMP/new"
+  [ "$(grep -c 'molnios binary caches - begin' "$TMP/new")" = 1 ]
+}
+
+@test "nixconf_merge: own mirrors kept, only missing caches added" {
+  printf 'substituters = https://mirror https://a\ntrusted-public-keys = m:0 a:1\n' >"$TMP/nix.conf"
+  nixconf_merge "$TMP/nix.conf" "https://a https://b" "a:1 b:2" >"$TMP/new"
+  grep -qx 'substituters = https://mirror https://a' "$TMP/new"
+  grep -qx 'extra-substituters = https://b' "$TMP/new"
+  grep -qx 'extra-trusted-public-keys = b:2' "$TMP/new"
+}
+
+@test "nixconf_merge: second run merges into the same block, then skips" {
+  printf 'build-users-group = nixbld\n' >"$TMP/nix.conf"
+  nixconf_merge "$TMP/nix.conf" "https://a" "a:1" >"$TMP/one"
+  nixconf_merge "$TMP/one" "https://a https://b" "a:1 b:2" >"$TMP/two"
+  [ "$(grep -c '^extra-substituters' "$TMP/two")" = 1 ]
+  grep -qx 'extra-substituters = https://a https://b' "$TMP/two"
+  run nixconf_merge "$TMP/two" "https://a https://b" "a:1 b:2"
+  [ "$status" -eq 1 ]
+}
+
+@test "nixconf_merge: missing file gives just the block" {
+  run nixconf_merge "$TMP/none.conf" "https://a" "a:1"
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "$NIXCONF_BEGIN" ]
+}
+
+@test "nixconf_own_mirrors: only mirrors outside the molnios block count" {
+  printf 'build-users-group = nixbld\n' >"$TMP/plain"
+  nixconf_merge "$TMP/plain" "https://a" "a:1" >"$TMP/ours"
+  run nixconf_own_mirrors "$TMP/ours"
+  [ "$status" -ne 0 ]
+  printf 'extra-substituters = https://mine\n' >>"$TMP/ours"
+  nixconf_own_mirrors "$TMP/ours"
+}
+
+@test "caches_reachable: probes in parallel, keeps order, drops dead ones" {
+  curl() { case "$*" in *dead*) return 1 ;; *slow*) sleep 1 ;; esac; }
+  run caches_reachable https://slow https://dead https://ok
+  [ "${lines[0]}" = https://slow ]
+  [[ "$output" == *"https://dead does not answer"* ]]
+  [ "${lines[${#lines[@]}-1]}" = https://ok ]
+}
+
+@test "caches_prepare: plain nix.conf gets caches, second run skips" {
+  export MOLNI_NIX_CONF="$TMP/nix.conf" NIX_CONF="$TMP/nix.conf"
+  printf 'build-users-group = nixbld\n' >"$NIX_CONF"
+  caches_wanted() { printf 'https://a\na:1\n'; }
+  caches_reachable() { printf '%s\n' "$@"; }
+  nix_missing() { shift; printf '%s\n' "$@"; }
+  as_root() { "$@"; }
+  nix_daemon_reload() { :; }
+  caches_prepare flake host arch
+  grep -qx 'extra-substituters = https://a' "$NIX_CONF"
+  run caches_prepare flake host arch
+  [[ "$output" == *"already in"* ]]
+}
+
+@test "caches_prepare: NixOS passes --option, never edits nix.conf" {
+  caches_wanted() { printf 'https://a https://b\na:1 b:2\n'; }
+  caches_reachable() { printf '%s\n' "$@"; }
+  nix_missing() { shift; printf '%s\n' "$@"; }
+  NIX_CONF="$TMP/untouched"
+  caches_prepare flake host nixos
+  [ ! -e "$TMP/untouched" ]
+  [ "${CACHE_OPTS[*]}" = "--option extra-substituters https://a https://b --option extra-trusted-public-keys a:1 b:2" ]
+}
+
+@test "caches_prepare: --no-caches does nothing" {
+  CACHES=0
+  caches_wanted() { echo "should not run"; exit 9; }
+  caches_prepare flake host arch
+  [ ${#CACHE_OPTS[@]} -eq 0 ]
+}
+
+@test "caches_finish (temp): own mirrors restored, plain file keeps caches" {
+  export NIX_CONF="$TMP/nix.conf"
+  as_root() { "$@"; }
+  nix_daemon_reload() { :; }
+  caches_wanted() { printf 'https://a\na:1\n'; }
+  caches_reachable() { printf '%s\n' "$@"; }
+  nix_missing() { shift; printf '%s\n' "$@"; }
+  NIX_CONF_MODE=temp
+  printf 'substituters = https://mirror\n' >"$NIX_CONF"
+  caches_prepare flake host debian
+  grep -q 'https://a' "$NIX_CONF"
+  caches_finish
+  [ "$(cat "$NIX_CONF")" = "substituters = https://mirror" ]
+
+  printf 'build-users-group = nixbld\n' >"$NIX_CONF"
+  caches_prepare flake host debian
+  caches_finish
+  grep -q 'https://a' "$NIX_CONF"
+}
+
+# ── host_for_name ────────────────────────────────────────────────────────
+@test "host_for_name: folder named like the machine wins, no nix needed" {
+  mkdir -p "$TMP/flake/hosts/box"; : >"$TMP/flake/hosts/box/default.nix"
+  nixf() { echo "nix should not run"; return 1; }
+  [ "$(host_for_name "$TMP/flake" box)" = box ]
+}
+
+@test "host_for_name: renamed machine maps to its folder via machineName" {
+  mkdir -p "$TMP/flake/hosts"
+  nixf() { [[ "$*" == *'== "MolniPC"'* ]] && printf 'nixOS-MolniPC'; }
+  [ "$(host_for_name "$TMP/flake" MolniPC)" = nixOS-MolniPC ]
+}
+
+@test "host_for_name: unknown name or failing eval gives the name back" {
+  mkdir -p "$TMP/flake/hosts"
+  nixf() { return 1; }
+  [ "$(host_for_name "$TMP/flake" newbox)" = newbox ]
 }

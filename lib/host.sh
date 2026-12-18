@@ -111,6 +111,19 @@ hardware_ensure() {
 # host_value <flake> <host> <expr over the host info> - read data from the flake.
 # Example: host_value "$FLAKE" "$HOST" 'h: builtins.concatStringsSep "\n" (h.native.pacman or [])'
 # No jq needed: nix prints lines itself.
+# host_for_name <flake> <hostname> - the host folder for this machine: the
+# folder named like it, else the one whose `machineName` is this hostname
+# (renamed machine), else the hostname itself (a new host gets created).
+host_for_name() {
+  local flake=$1 name=$2
+  if [ -f "$flake/hosts/$name/default.nix" ]; then
+    printf '%s' "$name"
+    return 0
+  fi
+  nixf eval --raw "$flake#lib.hosts" --apply "hs: let m = builtins.filter (n: (hs.\${n}.machineName or n) == \"$name\") (builtins.attrNames hs); in if m == [ ] then \"$name\" else builtins.head m" 2>/dev/null ||
+    printf '%s' "$name"
+}
+
 host_value() {
   nixf eval --raw "$1#lib.hosts.\"$2\"" --apply "$3"
 }

@@ -34,6 +34,8 @@ SCRIPT_DIR=$(cd "$(dirname "$SELF")" && pwd)
 . "$SCRIPT_DIR/lib/repos.sh"
 # shellcheck source=lib/host.sh
 . "$SCRIPT_DIR/lib/host.sh"
+# shellcheck source=lib/caches.sh
+. "$SCRIPT_DIR/lib/caches.sh"
 # shellcheck source=lib/apply.sh
 . "$SCRIPT_DIR/lib/apply.sh"
 # shellcheck source=lib/fallback.sh
@@ -57,7 +59,8 @@ ${BOLD}Options:${RESET}
                          Homebrew), then apply
   -fu, --flake-update    also run "nix flake update" here (default: use the
                          committed flake.lock, so the checkout stays clean)
-  -H, --host NAME        host folder in molnixos/hosts (default: hostname)
+  -H, --host NAME        host folder in molnixos/hosts (default: the one
+                         named like this machine, or whose machineName it is)
   -fb, --flake-branch B      use branch B of molnixos
   -sb, --shared-branch B     use branch B of your dotfiles repo
   -ib, --installer-branch B  use branch B of this installer
@@ -65,6 +68,13 @@ ${BOLD}Options:${RESET}
                          runs stay on B until you pass another, e.g. -fb main)
   -dp, --download-photos static wallpapers (~711 MiB)
   -dv, --download-videos video wallpapers (~2.1 GiB)
+  -nc, --no-caches       no binary caches but cache.nixos.org: sets
+                         caches = false; in hosts/<host> (--caches: back on).
+                         On by default; the list is molnixos lib/caches.nix
+      --nix-conf merge|temp  Arch/Debian/Alpine: how caches reach nix.conf
+                         before the first switch. merge (default): add missing
+                         ones, skip when all are there. temp: put your old
+                         nix.conf back afterwards if it had its own mirrors
   -cg, --collect-garbage delete old nix generations afterwards
   -re, --reboot          reboot when done
   -y, -np, --yes         never ask, answer yes
@@ -88,6 +98,7 @@ EOF
 
 PRESET="" HOST="" UPDATE=0 FLAKE_UPDATE=0 PHOTOS=0 VIDEOS=0 GC=0 REBOOT=0
 ASSUME_YES=0 DRY_RUN=0 NIX_INSTALLER=rust FLAKE_BRANCH="" SHARED_BRANCH="" INSTALLER_BRANCH=""
+CACHES="" NIX_CONF_MODE=merge # CACHES: "" = as host file says, 0/1 = --no-caches/--caches
 
 parse_args() {
   while [ $# -gt 0 ]; do
@@ -103,6 +114,9 @@ parse_args() {
       -fu | --flake-update) FLAKE_UPDATE=1 ;;
       -dp | --download-photos) PHOTOS=1 ;;
       -dv | --download-videos) VIDEOS=1 ;;
+      -nc | --no-caches) CACHES=0 ;;
+      --caches) CACHES=1 ;;
+      --nix-conf) NIX_CONF_MODE=${2:-}; shift ;;
       -cg | --collect-garbage) GC=1 ;;
       -re | --reboot) REBOOT=1 ;;
       -y | -np | --yes | --no-prompt) ASSUME_YES=1 ;;
@@ -115,6 +129,7 @@ parse_args() {
   done
   case "$PRESET" in "" | nix | hybrid | native) ;; *) die "--preset must be nix, hybrid or native" ;; esac
   case "$NIX_INSTALLER" in rust | classic) ;; *) die "--nix-installer must be rust or classic" ;; esac
+  case "$NIX_CONF_MODE" in merge | temp) ;; *) die "--nix-conf must be merge or temp" ;; esac
 }
 
 # --update / --installer-branch: pull this installer (or move it to
@@ -217,6 +232,8 @@ main() {
   # 1. flake, and this machine + this person in it.
   ensure_dir_owned "$flake"
   repo_sync molnixos "$flake" "$FLAKE_BRANCH"
+  # A host file may give the machine another name (`machineName`): find its folder.
+  HOST=$(host_for_name "$flake" "$HOST")
   local new=0
   [ -f "$flake/hosts/$HOST/default.nix" ] || new=1
   [ "$UPDATE" = 0 ] || [ "$new" = 0 ] || die "--update: no hosts/$HOST yet - run without --update first"
@@ -224,6 +241,10 @@ main() {
   host_ensure "$flake" "$HOST" "$os" "$system" "$user"
   if [ -n "$PRESET" ]; then
     host_set "$flake/hosts/$HOST/default.nix" preset "\"$PRESET\""
+    run_cmd git -C "$flake" add "hosts/$HOST"
+  fi
+  if [ -n "$CACHES" ]; then
+    host_set "$flake/hosts/$HOST/default.nix" caches "$([ "$CACHES" = 1 ] && echo true || echo false)"
     run_cmd git -C "$flake" add "hosts/$HOST"
   fi
   if [ "$os" = nixos ]; then
@@ -278,8 +299,10 @@ main() {
   fi
   native_sync "$flake" "$info_host" "$os"
 
-  # 5. Switch to new configuration.
+  # 5. Switch to new configuration, with binary caches from the first build on.
+  caches_prepare "$flake" "$info_host" "$os"
   apply_nix "$flake" "$HOST" "$os" "$user"
+  caches_finish
   [ "$os" = nixos ] || [ "$os" = darwin ] || login_shell
 
   if [ "$GC" = 1 ]; then
